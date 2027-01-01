@@ -145,7 +145,7 @@ img{max-width:100%; display:block;}
 .hero-note svg{
   width:21px; height:21px; flex:none; padding:4px; box-sizing:border-box; border-radius:50%;
   background:var(--mist-2); color:var(--cerulean-deep);
-}
+ stroke:var(--cerulean-deep);}
 /* ---------- reusable whimsical glints (sprinkled across sections) ---------- */
 .glint-diamond, .glint-dot{position:absolute; pointer-events:none; display:block; z-index:1;}
 .glint-diamond{
@@ -165,6 +165,41 @@ img{max-width:100%; display:block;}
 /* sparkles */
 .sparkle{position:absolute; color:#00a6f4; z-index:1; pointer-events:none; opacity:.0; animation:twinkle 5s ease-in-out infinite;}
 @keyframes twinkle{0%,100%{opacity:0; transform:scale(.6);}50%{opacity:.9; transform:scale(1);}}
+
+@media (max-width:640px){
+  .hero{padding:52px 0 84px;}
+  .hero .eyebrow{margin-bottom:14px;}
+  .hero-cta{margin-top:24px;}
+  .hero-note{margin-top:18px;}
+  .work-carousel{margin-top:30px;}
+}
+/* ---------- work carousel ---------- */
+.work-carousel{position:relative; z-index:2; margin-top:56px;}
+.work-eyebrow{display:block; margin-bottom:18px;}
+.work-track{
+  display:flex; gap:16px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch; padding:6px 2px 16px; text-align:left;
+}
+.work-track::-webkit-scrollbar{display:none;}
+.work-slide{
+  flex:0 0 calc((100% - 48px) / 4); scroll-snap-align:start; aspect-ratio:4/5; padding:4px; border-radius:24px;
+  background:linear-gradient(138deg, #fdfeff 3%, var(--chrome-mid) 16%, var(--cerulean) 30%, #fff 42%, var(--halo-light) 58%, var(--cerulean-deep) 76%, var(--halo) 96%);
+  box-shadow:0 16px 30px -14px rgba(0,11,77,.35);
+}
+.work-slide img{display:block; width:100%; height:100%; object-fit:cover; border-radius:20px;}
+.work-arrow{
+  position:absolute; top:calc(50% + 12px); transform:translateY(-50%); width:44px; height:44px; border-radius:50%;
+  border:1px solid var(--chrome-lo); background:rgba(255,255,255,.92); cursor:pointer; display:grid; place-items:center;
+  box-shadow:0 10px 22px -10px rgba(0,11,77,.4); transition:transform .2s ease, background .2s ease; z-index:3;
+}
+.work-arrow:hover{background:#fff; transform:translateY(-50%) scale(1.07);}
+.work-arrow svg{width:20px; height:20px; stroke:var(--cerulean-deep);}
+.work-prev{left:-6px;} .work-next{right:-6px;}
+@media (max-width:980px){ .work-slide{flex-basis:calc((100% - 32px) / 3);} }
+@media (max-width:640px){
+  .work-slide{flex-basis:70%;}
+  .work-arrow{width:38px; height:38px;} .work-prev{left:2px;} .work-next{right:2px;}
+}
 
 /* ---------- quick select ---------- */
 .quick-select{position:relative; z-index:3; margin-top:-44px; padding:0 0 10px;}
@@ -464,6 +499,12 @@ img{max-width:100%; display:block;}
       </div>
       <p class="hero-note"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Flat-rate pricing for homes, condos &amp; apartments</p>
     </div>
+  </div>
+  <div class="wrap work-carousel" aria-label="Photos of our work" role="region">
+    <span class="eyebrow work-eyebrow">See the Halo difference</span>
+    <div class="work-track" id="workTrack" tabindex="0"></div>
+    <button type="button" class="work-arrow work-prev" id="workPrev" aria-label="Previous photos"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+    <button type="button" class="work-arrow work-next" id="workNext" aria-label="Next photos"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
   </div>
 </section>
 
@@ -834,6 +875,31 @@ const io = new IntersectionObserver((entries) => {
 }, { threshold:.12 });
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
+// work carousel (reuses the gallery photos, so nothing is stored twice)
+(function(){
+  const track = document.getElementById('workTrack');
+  if(!track) return;
+  document.querySelectorAll('#gallery .gallery-item img').forEach(src => {
+    const slide = document.createElement('div'); slide.className = 'work-slide';
+    const im = document.createElement('img'); im.src = src.src; im.alt = src.alt || 'The Clean Halo cleaning result'; im.draggable = false;
+    slide.appendChild(im); track.appendChild(slide);
+  });
+  const step = () => { const s = track.querySelector('.work-slide'); return s ? s.getBoundingClientRect().width + 16 : 300; };
+  const atEnd = () => track.scrollLeft + track.clientWidth >= track.scrollWidth - 6;
+  const next = () => atEnd() ? track.scrollTo({left:0}) : track.scrollBy({left:step()});
+  const prev = () => track.scrollLeft <= 4 ? track.scrollTo({left:track.scrollWidth}) : track.scrollBy({left:-step()});
+  document.getElementById('workNext').addEventListener('click', () => { next(); restart(); });
+  document.getElementById('workPrev').addEventListener('click', () => { prev(); restart(); });
+  track.addEventListener('keydown', e => { if(e.key==='ArrowRight'){ next(); restart(); } if(e.key==='ArrowLeft'){ prev(); restart(); } });
+  let timer = null, visible = true;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function stop(){ clearInterval(timer); timer = null; }
+  function start(){ if(reduce || timer || !visible) return; timer = setInterval(next, 3800); }
+  function restart(){ stop(); start(); }
+  ['mouseenter','touchstart','focusin'].forEach(ev => track.addEventListener(ev, stop, {passive:true}));
+  ['mouseleave','touchend','focusout'].forEach(ev => track.addEventListener(ev, start, {passive:true}));
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; visible ? start() : stop(); }, {threshold:.2}).observe(track);
+})();
 </script>
 </body>
 </html>
